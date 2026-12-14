@@ -1,30 +1,92 @@
-import { useEffect, useState } from "react";
-import { Sparkles, Search, ShieldCheck, ArrowRight } from "lucide-react";
+import { FormEvent, useEffect, useId, useRef, useState } from "react";
+import { Check, Copy, Download, RotateCcw } from "lucide-react";
+import type {
+  ConfidenceLevel,
+  HealthResponse,
+  HiringOutlook,
+  MarketBrief,
+  RunResponse,
+} from "./types";
 
-interface HealthResponse {
-  status: string;
-  version: string;
-  mock_mode: boolean;
-  vertex_model: string;
+const CURRENCY_SYMBOLS: Record<string, string> = {
+  USD: "$",
+  INR: "₹",
+  GBP: "£",
+  EUR: "€",
+  CAD: "CA$",
+  AUD: "A$",
+};
+
+const WORK_MODES = [
+  { value: "any", label: "Any" },
+  { value: "remote", label: "Remote" },
+  { value: "hybrid", label: "Hybrid" },
+  { value: "on-site", label: "On-site" },
+] as const;
+
+function formatMoney(value: number | null, currency: string): string {
+  if (value === null) return "N/A";
+  const sym = CURRENCY_SYMBOLS[currency.toUpperCase()] ?? `${currency} `;
+  return `${sym}${Math.round(value).toLocaleString()}`;
 }
 
-const PIPELINE_STEPS = [
-  "Intake",
-  "Clarity Check",
-  "Plan Search",
-  "Fetch & Dedupe",
-  "Batch Analysis",
-  "Market Brief",
-];
+function confidenceStyle(level: ConfidenceLevel): string {
+  if (level === "High") return "bg-[#E7F6EC] text-[#146C2E] border-[#B7E4C7]";
+  if (level === "Medium") return "bg-[#FEF3DC] text-[#8A5300] border-[#F6D693]";
+  return "bg-[#F3F4F6] text-[#4B5563] border-[#D1D5DB]";
+}
+
+function outlookStyle(outlook: HiringOutlook): string {
+  if (outlook === "Favourable") return "bg-[#E7F6EC] text-[#146C2E] border-[#B7E4C7]";
+  if (outlook === "Competitive") return "bg-[#FEF3DC] text-[#8A5300] border-[#F6D693]";
+  return "bg-[#FEECEB] text-[#B42318] border-[#F9C6C2]";
+}
+
+function JoveoMark() {
+  return (
+    <svg width="26" height="26" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+      <path d="M11 3V11H3" stroke="#534AD8" strokeWidth="2.2" strokeLinecap="round" />
+      <path d="M17 3V11H25" stroke="#7C4FD6" strokeWidth="2.2" strokeLinecap="round" />
+      <path d="M11 25V17H3" stroke="#2CA58D" strokeWidth="2.2" strokeLinecap="round" />
+      <path d="M17 25V17H25" stroke="#E06D53" strokeWidth="2.2" strokeLinecap="round" />
+      <circle cx="6.5" cy="6.5" r="1.6" fill="#534AD8" />
+      <circle cx="21.5" cy="6.5" r="1.6" fill="#7C4FD6" />
+      <circle cx="6.5" cy="21.5" r="1.6" fill="#2CA58D" />
+      <circle cx="21.5" cy="21.5" r="1.6" fill="#E06D53" />
+    </svg>
+  );
+}
 
 export default function App() {
+  const formHeadingId = useId();
+  const roleId = useId();
+  const locationId = useId();
+  const seniorityId = useId();
+  const currencyId = useId();
+  const approveId = useId();
+
+  const pauseHeadingRef = useRef<HTMLHeadingElement>(null);
+  const briefSectionRef = useRef<HTMLElement>(null);
+
   const [role, setRole] = useState("");
   const [location, setLocation] = useState("");
   const [seniority, setSeniority] = useState("");
   const [workMode, setWorkMode] = useState<"any" | "remote" | "hybrid" | "on-site">("any");
   const [currency, setCurrency] = useState("USD");
   const [approvePlan, setApprovePlan] = useState(false);
+
   const [health, setHealth] = useState<HealthResponse | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [run, setRun] = useState<RunResponse | null>(null);
+
+  // HITL state
+  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [planQueryOverride, setPlanQueryOverride] = useState("");
+  const [planLocationOverride, setPlanLocationOverride] = useState("");
+  const [planDaysOverride, setPlanDaysOverride] = useState("30");
+
+  const [copiedMd, setCopiedMd] = useState(false);
 
   useEffect(() => {
     fetch("/api/health")
@@ -33,226 +95,811 @@ export default function App() {
       .catch(() => setHealth(null));
   }, []);
 
-  const fillPreset = (preset: "clear" | "ambiguous") => {
+  useEffect(() => {
+    if (run?.status === "interrupted") {
+      pauseHeadingRef.current?.focus();
+    } else if (run?.status === "completed") {
+      briefSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, [run]);
+
+  const applyPreset = (preset: "clear" | "ambiguous") => {
+    setError(null);
     if (preset === "clear") {
       setRole("Data Analyst");
       setLocation("Bangalore, India");
       setSeniority("Mid-level");
+      setWorkMode("any");
       setCurrency("INR");
     } else {
       setRole("Engineer");
       setLocation("Texas");
       setSeniority("");
+      setWorkMode("any");
       setCurrency("USD");
     }
   };
 
+  const syncInterruptInputs = (data: RunResponse) => {
+    if (data.status !== "interrupted" || !data.interrupt) return;
+    if (data.interrupt.type === "clarification") {
+      const initial: Record<string, string> = {};
+      for (const q of data.interrupt.questions ?? []) {
+        initial[q.id] = "";
+      }
+      setAnswers(initial);
+    } else if (data.interrupt.type === "search_plan_approval" && data.interrupt.search_plan) {
+      setPlanQueryOverride(data.interrupt.search_plan.primary_query);
+      setPlanLocationOverride(data.interrupt.search_plan.location_query);
+      setPlanDaysOverride(String(data.interrupt.search_plan.max_days_old));
+    }
+  };
+
+  const handleStartRun = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setError(null);
+    setSubmitting(true);
+    try {
+      const resp = await fetch("/api/runs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          role: role.trim(),
+          location: location.trim(),
+          seniority: seniority.trim() || null,
+          work_mode: workMode,
+          currency: currency || null,
+          approve_search_plan: approvePlan,
+        }),
+      });
+      if (!resp.ok) {
+        const msg = await resp.text();
+        throw new Error(msg || `Request failed (${resp.status})`);
+      }
+      const data: RunResponse = await resp.json();
+      setRun(data);
+      syncInterruptInputs(data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to reach backend API.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleResumeRun = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!run) return;
+    setError(null);
+    setSubmitting(true);
+
+    const resumeData =
+      run.interrupt?.type === "search_plan_approval"
+        ? {
+            primary_query: planQueryOverride.trim(),
+            location_query: planLocationOverride.trim(),
+            max_days_old: Number(planDaysOverride) || 30,
+          }
+        : answers;
+
+    try {
+      const resp = await fetch(`/api/runs/${run.thread_id}/resume`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ resume_data: resumeData }),
+      });
+      if (!resp.ok) {
+        const msg = await resp.text();
+        throw new Error(msg || `Resume failed (${resp.status})`);
+      }
+      const data: RunResponse = await resp.json();
+      setRun(data);
+      syncInterruptInputs(data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to resume run.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleCopyMarkdown = async () => {
+    if (!run?.markdown) return;
+    await navigator.clipboard.writeText(run.markdown);
+    setCopiedMd(true);
+    setTimeout(() => setCopiedMd(false), 1800);
+  };
+
+  const handleDownloadJson = () => {
+    if (!run?.brief) return;
+    const blob = new Blob([JSON.stringify(run.brief, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `market-brief-${run.brief.role.toLowerCase().replace(/\s+/g, "-")}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const brief: MarketBrief | null = run?.brief ?? null;
+
   return (
-    <div className="min-h-screen bg-[#FAF9FC] text-[#18182B] font-sans">
-      {/* Joveo-inspired Navigation Bar */}
-      <header className="sticky top-0 z-20 bg-white/90 backdrop-blur border-b border-slate-200/80">
+    <div className="min-h-screen bg-white text-[#14142B]">
+      {/* Top Bar */}
+      <header className="border-b border-[#E8E6F0] bg-white">
         <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg joveo-gradient flex items-center justify-center text-white font-bold text-sm shadow-sm">
-              TS
+            <JoveoMark />
+            <div className="flex items-baseline gap-2.5">
+              <span className="text-xl font-bold tracking-tight text-[#14142B]">joveo</span>
+              <span className="text-xs font-medium text-[#6B6A82] border-l border-[#DFDCEB] pl-2.5">
+                Talent Market Scout
+              </span>
             </div>
-            <span className="font-bold text-lg tracking-tight text-[#18182B]">
-              Talent<span className="text-[#6E65D6]">Scout</span>
-            </span>
-            <span className="hidden sm:inline-flex items-center gap-1.5 ml-2 px-2.5 py-0.5 rounded-full text-xs font-medium bg-indigo-50 text-[#4F5BD5] border border-indigo-100">
-              <Sparkles className="w-3 h-3" />
-              LangGraph HITL Agent
-            </span>
           </div>
 
-          <div className="flex items-center gap-3 text-xs">
+          <div className="flex items-center gap-3 text-xs text-[#55546E]">
             {health ? (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-medium">
-                <ShieldCheck className="w-3.5 h-3.5" />
-                {health.mock_mode ? "Mock Mode (0 API calls)" : "Live Adzuna"} · {health.vertex_model}
+              <span className="inline-flex items-center gap-2 px-3 py-1 rounded-md border border-[#DFDCEB] bg-[#F8F7FC] font-medium">
+                <span className="w-2 h-2 rounded-full bg-[#16A34A]" aria-hidden="true" />
+                {health.mock_mode ? "Mock fixtures" : "Live Adzuna"} · {health.vertex_model}
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 text-slate-600 border border-slate-200 font-medium">
-                API offline (start FastAPI on :8080)
+              <span className="inline-flex items-center gap-2 px-3 py-1 rounded-md border border-[#DFDCEB] text-[#6B6A82]">
+                <span className="w-2 h-2 rounded-full bg-[#9CA3AF]" aria-hidden="true" />
+                Backend offline (:8080)
               </span>
             )}
           </div>
         </div>
       </header>
 
-      {/* Hero Section */}
-      <main className="max-w-5xl mx-auto px-6 py-12">
-        <div className="text-center max-w-2xl mx-auto mb-10">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-slate-200 shadow-xs text-xs font-semibold text-[#6E65D6] mb-5">
-            <Sparkles className="w-3.5 h-3.5" />
-            MEET TALENT SCOUT · YOUR MARKET INTELLIGENCE AGENT
+      {/* Main 2-Column Split Workspace */}
+      <main className="max-w-6xl mx-auto px-6 py-12 lg:py-16">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
+          {/* LEFT COLUMN: Editorial Context, Scope & Runtime Trace */}
+          <div className="lg:col-span-5 space-y-8">
+            <div className="space-y-4">
+              <h1 className="text-4xl sm:text-[42px] font-extrabold tracking-tight leading-[1.12] text-[#14142B]">
+                Talent market briefs{" "}
+                <span className="text-[#685EDB]">built alongside you.</span>
+              </h1>
+              <p className="text-[15px] leading-relaxed text-[#4E4D66]">
+                Enter a hiring request to gather real job postings, pause for clarification when
+                scope is ambiguous, and generate a client-ready brief where every figure traces back
+                to live listings.
+              </p>
+            </div>
+
+            <div className="border-t border-[#E8E6F0] pt-6 space-y-5">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-[#6B6A82]">
+                What the brief covers
+              </h2>
+              <dl className="space-y-4 text-sm">
+                <div className="grid grid-cols-12 gap-3">
+                  <dt className="col-span-1 font-mono text-xs text-[#685EDB] pt-0.5">01</dt>
+                  <dd className="col-span-11">
+                    <span className="font-semibold text-[#14142B]">Demand & active employers.</span>{" "}
+                    <span className="text-[#55546E]">
+                      Deduplicated posting volume, 7/14/30-day recency, and top hiring companies.
+                    </span>
+                  </dd>
+                </div>
+                <div className="grid grid-cols-12 gap-3">
+                  <dt className="col-span-1 font-mono text-xs text-[#685EDB] pt-0.5">02</dt>
+                  <dd className="col-span-11">
+                    <span className="font-semibold text-[#14142B]">Normalized compensation.</span>{" "}
+                    <span className="text-[#55546E]">
+                      Annual median, middle 50% (P25–P75), and employer pay-disclosure rate in one
+                      currency.
+                    </span>
+                  </dd>
+                </div>
+                <div className="grid grid-cols-12 gap-3">
+                  <dt className="col-span-1 font-mono text-xs text-[#685EDB] pt-0.5">03</dt>
+                  <dd className="col-span-11">
+                    <span className="font-semibold text-[#14142B]">
+                      Canonical skills & hiring outlook.
+                    </span>{" "}
+                    <span className="text-[#55546E]">
+                      Skills merged across variants and counted once per posting, with confidence
+                      tags on every finding.
+                    </span>
+                  </dd>
+                </div>
+              </dl>
+            </div>
+
+            {/* Quiet Runtime Status */}
+            <div
+              role="status"
+              aria-live="polite"
+              className="rounded-lg border border-[#E8E6F0] bg-[#F8F7FC] px-4 py-3.5 text-xs text-[#4E4D66]"
+            >
+              {submitting ? (
+                <p className="font-medium text-[#534AD8]">
+                  Running LangGraph pipeline — checking clarity, fetching postings, and analyzing
+                  batches…
+                </p>
+              ) : run?.status === "interrupted" ? (
+                <p className="font-medium text-[#8A5300]">
+                  Graph paused on thread <code className="font-mono">{run.thread_id.slice(0, 8)}</code>{" "}
+                  — waiting for your input to resume.
+                </p>
+              ) : run?.status === "completed" && brief ? (
+                <p className="font-medium text-[#146C2E]">
+                  Brief completed ({brief.run_notes.postings_analyzed} postings analyzed ·{" "}
+                  {brief.run_notes.api_calls_made} live API calls). Scroll below for full report.
+                </p>
+              ) : (
+                <p>
+                  Ambiguous requests (such as bare <span className="font-medium">Engineer</span> in{" "}
+                  <span className="font-medium">Texas</span>) automatically pause for 1–3 targeted
+                  questions before querying Adzuna.
+                </p>
+              )}
+            </div>
           </div>
-          <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight leading-tight text-[#18182B]">
-            Evidence-backed hiring briefs{" "}
-            <span className="joveo-gradient-text">built alongside you</span>
-          </h1>
-          <p className="mt-4 text-slate-600 text-base leading-relaxed">
-            Turn any hiring request into a traceable talent market brief: live demand, normalized
-            salary bands, top skills, and hiring difficulty—paused for your input whenever
-            clarification is needed.
-          </p>
+
+          {/* RIGHT COLUMN: Complete Intake Form + Inline HITL Pause */}
+          <div className="lg:col-span-7 space-y-6">
+            <section
+              aria-labelledby={formHeadingId}
+              className="rounded-xl border border-[#DFDCEB] bg-white p-6 sm:p-8"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3 pb-5 mb-6 border-b border-[#EFEFF6]">
+                <h2 id={formHeadingId} className="text-base font-bold text-[#14142B]">
+                  Hiring request
+                </h2>
+                <div className="flex items-center gap-2 text-xs">
+                  <span className="text-[#6B6A82]">Examples:</span>
+                  <button
+                    type="button"
+                    onClick={() => applyPreset("clear")}
+                    className="px-2.5 py-1 rounded-md border border-[#DFDCEB] text-[#14142B] hover:border-[#685EDB] hover:text-[#534AD8] transition cursor-pointer"
+                  >
+                    Data Analyst, Bangalore
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => applyPreset("ambiguous")}
+                    className="px-2.5 py-1 rounded-md border border-[#DFDCEB] text-[#14142B] hover:border-[#685EDB] hover:text-[#534AD8] transition cursor-pointer"
+                  >
+                    Engineer, Texas
+                  </button>
+                </div>
+              </div>
+
+              <form action="/api/runs" method="POST" onSubmit={handleStartRun} className="space-y-5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor={roleId} className="text-xs font-semibold text-[#3A3952]">
+                      Role or job title <span aria-hidden="true">*</span>
+                    </label>
+                    <input
+                      id={roleId}
+                      name="role"
+                      type="text"
+                      required
+                      enterKeyHint="next"
+                      value={role}
+                      onChange={(e) => setRole(e.target.value)}
+                      placeholder="e.g., Data Analyst or Engineer"
+                      className="w-full rounded-lg border border-[#C9C6DA] px-3.5 py-2 text-[#14142B] placeholder:text-[#8E8DA6]"
+                    />
+                  </div>
+
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor={locationId} className="text-xs font-semibold text-[#3A3952]">
+                      Location <span aria-hidden="true">*</span>
+                    </label>
+                    <input
+                      id={locationId}
+                      name="location"
+                      type="text"
+                      required
+                      enterKeyHint="next"
+                      value={location}
+                      onChange={(e) => setLocation(e.target.value)}
+                      placeholder="e.g., Bangalore, India or Texas"
+                      className="w-full rounded-lg border border-[#C9C6DA] px-3.5 py-2 text-[#14142B] placeholder:text-[#8E8DA6]"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor={seniorityId} className="text-xs font-semibold text-[#3A3952]">
+                      Seniority <span className="font-normal text-[#7B7A94]">(optional)</span>
+                    </label>
+                    <input
+                      id={seniorityId}
+                      name="seniority"
+                      type="text"
+                      enterKeyHint="next"
+                      value={seniority}
+                      onChange={(e) => setSeniority(e.target.value)}
+                      placeholder="Junior, Mid-level, Senior, Lead"
+                      className="w-full rounded-lg border border-[#C9C6DA] px-3.5 py-2 text-[#14142B] placeholder:text-[#8E8DA6]"
+                    />
+                  </div>
+
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor={currencyId} className="text-xs font-semibold text-[#3A3952]">
+                      Target currency
+                    </label>
+                    <select
+                      id={currencyId}
+                      name="currency"
+                      value={currency}
+                      onChange={(e) => setCurrency(e.target.value)}
+                      className="w-full rounded-lg border border-[#C9C6DA] bg-white px-3.5 py-2 text-[#14142B]"
+                    >
+                      <option value="USD">USD — US Dollar ($)</option>
+                      <option value="INR">INR — Indian Rupee (₹)</option>
+                      <option value="GBP">GBP — British Pound (£)</option>
+                      <option value="EUR">EUR — Euro (€)</option>
+                      <option value="CAD">CAD — Canadian Dollar (CA$)</option>
+                      <option value="AUD">AUD — Australian Dollar (A$)</option>
+                    </select>
+                  </div>
+                </div>
+
+                {/* Visible Radio Group for 4 mutually exclusive options (per forms guidance) */}
+                <fieldset className="space-y-2">
+                  <legend className="text-xs font-semibold text-[#3A3952]">Work arrangement</legend>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {WORK_MODES.map((mode) => {
+                      const checked = workMode === mode.value;
+                      return (
+                        <label
+                          key={mode.value}
+                          className={`flex items-center gap-2 rounded-lg border px-3 py-2.5 text-sm cursor-pointer transition ${
+                            checked
+                              ? "border-[#534AD8] bg-[#F5F4FD] text-[#14142B] font-medium"
+                              : "border-[#DFDCEB] bg-white text-[#4E4D66] hover:border-[#B8B4D4]"
+                          }`}
+                        >
+                          <input
+                            type="radio"
+                            name="work_mode"
+                            value={mode.value}
+                            checked={checked}
+                            onChange={() => setWorkMode(mode.value)}
+                          />
+                          <span>{mode.label}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+
+                <div className="flex items-start gap-2.5 pt-1">
+                  <input
+                    id={approveId}
+                    name="approve_search_plan"
+                    type="checkbox"
+                    checked={approvePlan}
+                    onChange={(e) => setApprovePlan(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 rounded border-[#C9C6DA]"
+                  />
+                  <label htmlFor={approveId} className="text-sm text-[#4E4D66] cursor-pointer">
+                    Pause to review and edit the search plan before querying Adzuna
+                  </label>
+                </div>
+
+                {error && (
+                  <div
+                    role="alert"
+                    className="rounded-lg border border-[#F9C6C2] bg-[#FEECEB] px-3.5 py-2.5 text-sm text-[#B42318]"
+                  >
+                    {error}
+                  </div>
+                )}
+
+                <div className="flex items-center justify-between gap-3 pt-2">
+                  {run ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRun(null);
+                        setError(null);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg border border-[#DFDCEB] text-sm font-medium text-[#4E4D66] hover:border-[#14142B] hover:text-[#14142B] transition cursor-pointer"
+                    >
+                      <RotateCcw className="w-4 h-4" />
+                      Reset
+                    </button>
+                  ) : (
+                    <span className="text-xs text-[#7B7A94]">
+                      Up to 50 postings per Adzuna call · cached for 24h
+                    </span>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className="px-6 py-2.5 rounded-lg bg-[#534AD8] hover:bg-[#453CC2] disabled:opacity-60 text-white text-sm font-semibold transition cursor-pointer"
+                  >
+                    {submitting ? "Scouting market…" : "Generate market brief"}
+                  </button>
+                </div>
+              </form>
+            </section>
+
+            {/* INLINE HUMAN-IN-THE-LOOP PAUSE CARD */}
+            {run?.status === "interrupted" && run.interrupt && (
+              <section className="rounded-xl border-2 border-[#685EDB] bg-[#F8F7FC] p-6 sm:p-7">
+                <div className="mb-4">
+                  <span className="inline-block text-[11px] font-semibold uppercase tracking-wider text-[#534AD8] mb-1">
+                    Human-in-the-loop pause · Thread {run.thread_id.slice(0, 8)}
+                  </span>
+                  <h3
+                    ref={pauseHeadingRef}
+                    tabIndex={-1}
+                    className="text-lg font-bold text-[#14142B] focus:outline-none"
+                  >
+                    {run.interrupt.type === "search_plan_approval"
+                      ? "Review search plan before fetching"
+                      : "Clarify scope before searching"}
+                  </h3>
+                  {run.interrupt.reasoning && (
+                    <p className="mt-1 text-sm text-[#4E4D66]">{run.interrupt.reasoning}</p>
+                  )}
+                </div>
+
+                <form onSubmit={handleResumeRun} className="space-y-4">
+                  {run.interrupt.type === "clarification" &&
+                    (run.interrupt.questions ?? []).map((q) => (
+                      <div key={q.id} className="space-y-2">
+                        <label
+                          htmlFor={`hitl-${q.id}`}
+                          className="block text-sm font-semibold text-[#14142B]"
+                        >
+                          {q.question}
+                        </label>
+                        <input
+                          id={`hitl-${q.id}`}
+                          name={q.id}
+                          type="text"
+                          value={answers[q.id] ?? ""}
+                          onChange={(e) =>
+                            setAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))
+                          }
+                          placeholder="Type your answer or pick a suggestion below"
+                          className="w-full rounded-lg border border-[#C9C6DA] bg-white px-3.5 py-2 text-[#14142B]"
+                        />
+                        {q.suggestions.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5">
+                            {q.suggestions.map((s) => (
+                              <button
+                                key={s}
+                                type="button"
+                                onClick={() =>
+                                  setAnswers((prev) => ({ ...prev, [q.id]: s }))
+                                }
+                                className="px-2.5 py-1 rounded-md border border-[#DFDCEB] bg-white text-xs text-[#3A3952] hover:border-[#534AD8] hover:text-[#534AD8] transition cursor-pointer"
+                              >
+                                {s}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+
+                  {run.interrupt.type === "search_plan_approval" && (
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div className="sm:col-span-1 flex flex-col gap-1">
+                        <label htmlFor="plan-query" className="text-xs font-semibold text-[#3A3952]">
+                          Primary query
+                        </label>
+                        <input
+                          id="plan-query"
+                          name="primary_query"
+                          type="text"
+                          value={planQueryOverride}
+                          onChange={(e) => setPlanQueryOverride(e.target.value)}
+                          className="rounded-lg border border-[#C9C6DA] bg-white px-3 py-2"
+                        />
+                      </div>
+                      <div className="sm:col-span-1 flex flex-col gap-1">
+                        <label htmlFor="plan-loc" className="text-xs font-semibold text-[#3A3952]">
+                          Location filter
+                        </label>
+                        <input
+                          id="plan-loc"
+                          name="location_query"
+                          type="text"
+                          value={planLocationOverride}
+                          onChange={(e) => setPlanLocationOverride(e.target.value)}
+                          className="rounded-lg border border-[#C9C6DA] bg-white px-3 py-2"
+                        />
+                      </div>
+                      <div className="sm:col-span-1 flex flex-col gap-1">
+                        <label htmlFor="plan-days" className="text-xs font-semibold text-[#3A3952]">
+                          Max days old
+                        </label>
+                        <input
+                          id="plan-days"
+                          name="max_days_old"
+                          type="text"
+                          inputMode="numeric"
+                          value={planDaysOverride}
+                          onChange={(e) => setPlanDaysOverride(e.target.value)}
+                          className="rounded-lg border border-[#C9C6DA] bg-white px-3 py-2"
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="flex justify-end pt-2">
+                    <button
+                      type="submit"
+                      disabled={submitting}
+                      className="px-5 py-2.5 rounded-lg bg-[#534AD8] hover:bg-[#453CC2] disabled:opacity-60 text-white text-sm font-semibold transition cursor-pointer"
+                    >
+                      {submitting ? "Resuming…" : "Resume scout"}
+                    </button>
+                  </div>
+                </form>
+              </section>
+            )}
+          </div>
         </div>
 
-        {/* Intake Card */}
-        <section className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-6 sm:p-8">
-          <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
-            <h2 className="text-base font-bold text-[#18182B]">New Market Scout Request</h2>
-            <div className="flex items-center gap-2 text-xs">
-              <span className="text-slate-500">Quick fill:</span>
-              <button
-                type="button"
-                onClick={() => fillPreset("clear")}
-                className="px-2.5 py-1 rounded-md border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/50 text-slate-700 font-medium transition cursor-pointer"
-              >
-                Data Analyst, Bangalore
-              </button>
-              <button
-                type="button"
-                onClick={() => fillPreset("ambiguous")}
-                className="px-2.5 py-1 rounded-md border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/50 text-slate-700 font-medium transition cursor-pointer"
-              >
-                Engineer, Texas (HITL)
-              </button>
-            </div>
-          </div>
-
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-            }}
-            className="space-y-5"
+        {/* EXECUTIVE MARKET BRIEF (Full-width below the 2-column split once completed) */}
+        {brief && (
+          <section
+            ref={briefSectionRef}
+            className="mt-14 pt-12 border-t border-[#E8E6F0] space-y-8"
           >
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500 mb-1.5">
-                  Role / Job Title *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={role}
-                  onChange={(e) => setRole(e.target.value)}
-                  placeholder="e.g., Senior Data Analyst or Engineer"
-                  className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#6E65D6]/30 focus:border-[#4F5BD5]"
-                />
+            {/* Brief Header */}
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="space-y-2 max-w-3xl">
+                <div className="flex flex-wrap items-center gap-3">
+                  <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#14142B]">
+                    {brief.role} · {brief.location}
+                  </h2>
+                  <span
+                    className={`inline-flex items-center px-2.5 py-0.5 rounded-md border text-xs font-semibold ${outlookStyle(
+                      brief.hiring_outlook
+                    )}`}
+                  >
+                    {brief.hiring_outlook}
+                  </span>
+                </div>
+                <p className="text-sm font-medium text-[#4E4D66]">{brief.hiring_outlook_reason}</p>
+                <p className="text-[15px] leading-relaxed text-[#2D2C42] pt-1">{brief.summary}</p>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500 mb-1.5">
-                  Location *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={location}
-                  onChange={(e) => setLocation(e.target.value)}
-                  placeholder="e.g., Bangalore, India or Austin, Texas"
-                  className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#6E65D6]/30 focus:border-[#4F5BD5]"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500 mb-1.5">
-                  Seniority (Optional)
-                </label>
-                <input
-                  type="text"
-                  value={seniority}
-                  onChange={(e) => setSeniority(e.target.value)}
-                  placeholder="Junior, Mid, Senior, Lead"
-                  className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#6E65D6]/30 focus:border-[#4F5BD5]"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500 mb-1.5">
-                  Work Mode
-                </label>
-                <select
-                  value={workMode}
-                  onChange={(e) =>
-                    setWorkMode(e.target.value as "any" | "remote" | "hybrid" | "on-site")
-                  }
-                  className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#6E65D6]/30 focus:border-[#4F5BD5]"
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleCopyMarkdown}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#DFDCEB] bg-white text-xs font-semibold text-[#14142B] hover:border-[#534AD8] transition cursor-pointer"
                 >
-                  <option value="any">Any</option>
-                  <option value="remote">Remote</option>
-                  <option value="hybrid">Hybrid</option>
-                  <option value="on-site">On-site</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500 mb-1.5">
-                  Currency
-                </label>
-                <select
-                  value={currency}
-                  onChange={(e) => setCurrency(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#6E65D6]/30 focus:border-[#4F5BD5]"
+                  {copiedMd ? <Check className="w-3.5 h-3.5 text-[#146C2E]" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copiedMd ? "Copied Markdown" : "Copy Markdown"}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDownloadJson}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#DFDCEB] bg-white text-xs font-semibold text-[#14142B] hover:border-[#534AD8] transition cursor-pointer"
                 >
-                  <option value="USD">USD ($)</option>
-                  <option value="INR">INR (₹)</option>
-                  <option value="GBP">GBP (£)</option>
-                  <option value="EUR">EUR (€)</option>
-                  <option value="CAD">CAD ($)</option>
-                  <option value="AUD">AUD ($)</option>
-                </select>
+                  <Download className="w-3.5 h-3.5" />
+                  Export JSON
+                </button>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
-              <label className="inline-flex items-center gap-2.5 text-sm text-slate-600 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={approvePlan}
-                  onChange={(e) => setApprovePlan(e.target.checked)}
-                  className="rounded border-slate-300 text-[#4F5BD5] focus:ring-[#4F5BD5]"
-                />
-                Pause to approve/edit search plan before fetching postings
-              </label>
-
-              <button
-                type="submit"
-                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-lg joveo-gradient text-white text-sm font-semibold shadow-sm hover:opacity-95 transition cursor-pointer"
-              >
-                <Search className="w-4 h-4" />
-                Run Market Scout
-                <ArrowRight className="w-4 h-4" />
-              </button>
-            </div>
-          </form>
-        </section>
-
-        {/* Agent Pipeline Stepper Preview */}
-        <section className="mt-8 bg-white rounded-2xl border border-slate-200/80 p-5">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-              LangGraph Execution Pipeline
-            </span>
-            <span className="text-xs text-slate-400">Ready</span>
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-6 gap-2">
-            {PIPELINE_STEPS.map((step, idx) => (
-              <div
-                key={step}
-                className="flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-50 border border-slate-200/80 text-xs font-medium text-slate-600"
-              >
-                <span className="w-5 h-5 rounded-full bg-white border border-slate-300 flex items-center justify-center text-[10px] font-bold text-slate-500">
-                  {idx + 1}
-                </span>
-                <span className="truncate">{step}</span>
+            {/* KPI Strip */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 border border-[#DFDCEB] rounded-xl divide-y lg:divide-y-0 lg:divide-x divide-[#DFDCEB] bg-[#F8F7FC]">
+              <div className="p-5">
+                <div className="text-xs font-medium text-[#6B6A82]">Postings analyzed</div>
+                <div className="mt-1 text-2xl font-bold tabular-nums text-[#14142B]">
+                  {brief.run_notes.postings_analyzed}
+                </div>
+                <div className="mt-0.5 text-xs text-[#6B6A82]">
+                  {brief.run_notes.total_market_count !== null
+                    ? `of ${brief.run_notes.total_market_count.toLocaleString()} total on Adzuna`
+                    : "deduplicated sample"}
+                </div>
               </div>
-            ))}
-          </div>
-        </section>
+              <div className="p-5">
+                <div className="text-xs font-medium text-[#6B6A82]">Median annual pay</div>
+                <div className="mt-1 text-2xl font-bold tabular-nums text-[#14142B]">
+                  {formatMoney(brief.compensation.median, brief.compensation.currency)}
+                </div>
+                <div className="mt-0.5 text-xs text-[#6B6A82]">{brief.compensation.currency} / year</div>
+              </div>
+              <div className="p-5">
+                <div className="text-xs font-medium text-[#6B6A82]">Middle 50% (P25–P75)</div>
+                <div className="mt-1 text-xl font-bold tabular-nums text-[#14142B]">
+                  {brief.compensation.p25 !== null && brief.compensation.p75 !== null
+                    ? `${formatMoney(brief.compensation.p25, brief.compensation.currency)} – ${formatMoney(
+                        brief.compensation.p75,
+                        brief.compensation.currency
+                      )}`
+                    : "N/A"}
+                </div>
+                <div className="mt-0.5 text-xs text-[#6B6A82]">employer-disclosed range</div>
+              </div>
+              <div className="p-5">
+                <div className="text-xs font-medium text-[#6B6A82]">Pay disclosure rate</div>
+                <div className="mt-1 text-2xl font-bold tabular-nums text-[#14142B]">
+                  {brief.compensation.disclosure_rate_pct.toFixed(1)}%
+                </div>
+                <div className="mt-0.5 text-xs text-[#6B6A82]">
+                  {brief.compensation.disclosed_count} of {brief.compensation.total_postings} postings
+                </div>
+              </div>
+            </div>
+
+            {/* 2-Column Brief Details */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+              {/* Insights & Recommendations */}
+              <div className="lg:col-span-7 space-y-6">
+                <div className="rounded-xl border border-[#DFDCEB] p-6 space-y-4">
+                  <h3 className="text-sm font-bold uppercase tracking-wider text-[#6B6A82]">
+                    Key market insights
+                  </h3>
+                  <ul className="divide-y divide-[#EFEFF6]">
+                    {brief.insights.map((ins, i) => (
+                      <li key={i} className="py-3.5 first:pt-0 last:pb-0 space-y-1.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span
+                            className={`px-2 py-0.5 rounded border text-[11px] font-semibold ${confidenceStyle(
+                              ins.confidence
+                            )}`}
+                          >
+                            {ins.confidence} confidence
+                          </span>
+                          <span className="text-xs font-mono text-[#6B6A82]">
+                            {ins.posting_count} postings · {ins.category}
+                          </span>
+                        </div>
+                        <p className="text-sm text-[#14142B] leading-relaxed">{ins.finding}</p>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div className="rounded-xl border border-[#DFDCEB] bg-[#F8F7FC] p-6 space-y-3">
+                  <h3 className="text-sm font-bold uppercase tracking-wider text-[#6B6A82]">
+                    Campaign recommendations
+                  </h3>
+                  <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+                    <div>
+                      <dt className="text-xs text-[#6B6A82]">Suggested job title</dt>
+                      <dd className="font-semibold text-[#14142B] mt-0.5">
+                        {brief.recommendations.suggested_job_title}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-[#6B6A82]">Target salary band</dt>
+                      <dd className="font-semibold text-[#14142B] mt-0.5">
+                        {brief.recommendations.salary_band}
+                      </dd>
+                    </div>
+                  </dl>
+                  <div className="pt-1">
+                    <div className="text-xs text-[#6B6A82] mb-2">Lead skills for job description</div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {brief.recommendations.top_skills.map((skill) => (
+                        <span
+                          key={skill}
+                          className="px-2.5 py-1 rounded-md bg-white border border-[#DFDCEB] text-xs font-semibold text-[#14142B]"
+                        >
+                          {skill}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Skills & Top Employers */}
+              <div className="lg:col-span-5 space-y-6">
+                <div className="rounded-xl border border-[#DFDCEB] p-6 space-y-4">
+                  <h3 className="text-sm font-bold uppercase tracking-wider text-[#6B6A82]">
+                    Most-requested skills
+                  </h3>
+                  {brief.top_skills.length === 0 ? (
+                    <p className="text-sm text-[#6B6A82]">No recurring skills extracted.</p>
+                  ) : (
+                    <ul className="space-y-3">
+                      {brief.top_skills.slice(0, 8).map((s) => (
+                        <li key={s.skill} className="space-y-1">
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="font-semibold text-[#14142B]">{s.skill}</span>
+                            <span className="tabular-nums text-[#6B6A82]">
+                              {s.posting_count} ({s.share_pct.toFixed(0)}%)
+                            </span>
+                          </div>
+                          <div className="h-2 rounded-full bg-[#EFEFF6] overflow-hidden">
+                            <div
+                              className="h-full rounded-full bg-[#534AD8]"
+                              style={{ width: `${Math.min(100, s.share_pct)}%` }}
+                            />
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+
+                <div className="rounded-xl border border-[#DFDCEB] p-6 space-y-3">
+                  <h3 className="text-sm font-bold uppercase tracking-wider text-[#6B6A82]">
+                    Top hiring employers
+                  </h3>
+                  {brief.top_employers.length === 0 ? (
+                    <p className="text-sm text-[#6B6A82]">No employer breakdown available.</p>
+                  ) : (
+                    <ul className="divide-y divide-[#EFEFF6] text-sm">
+                      {brief.top_employers.slice(0, 6).map((emp) => (
+                        <li
+                          key={emp.employer}
+                          className="py-2 first:pt-0 last:pb-0 flex items-center justify-between"
+                        >
+                          <span className="text-[#14142B] font-medium">{emp.employer}</span>
+                          <span className="tabular-nums text-xs text-[#6B6A82]">
+                            {emp.posting_count} open
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Run Notes Disclosure */}
+            <details className="rounded-xl border border-[#DFDCEB] bg-white px-6 py-4">
+              <summary className="text-sm font-semibold text-[#14142B] cursor-pointer">
+                Run notes, clarifying Q&A, and assumptions
+              </summary>
+              <div className="mt-4 pt-4 border-t border-[#EFEFF6] grid grid-cols-1 md:grid-cols-2 gap-6 text-xs text-[#4E4D66]">
+                <div className="space-y-2">
+                  <div className="font-semibold text-[#14142B]">Execution audit</div>
+                  <p>
+                    Fetched: {brief.run_notes.postings_fetched} · Deduped:{" "}
+                    {brief.run_notes.postings_deduped} · Analyzed:{" "}
+                    {brief.run_notes.postings_analyzed}
+                  </p>
+                  <p>
+                    Broadening retries: {brief.run_notes.broaden_retries} · Live Adzuna calls:{" "}
+                    {brief.run_notes.api_calls_made}
+                  </p>
+                  {brief.run_notes.questions_asked.length > 0 && (
+                    <div className="pt-2 space-y-1">
+                      <div className="font-semibold text-[#14142B]">Clarifying Q&A</div>
+                      {brief.run_notes.questions_asked.map((q, idx) => (
+                        <p key={idx}>Q: {q}</p>
+                      ))}
+                      {Object.entries(brief.run_notes.answers_given).map(([k, v]) => (
+                        <p key={k}>
+                          A ({k}): {v}
+                        </p>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <div className="space-y-2">
+                  <div className="font-semibold text-[#14142B]">Assumptions & caveats</div>
+                  <ul className="list-disc pl-4 space-y-1">
+                    {brief.run_notes.assumptions.map((a, idx) => (
+                      <li key={idx}>{a}</li>
+                    ))}
+                    {brief.run_notes.warnings.map((w, idx) => (
+                      <li key={`w-${idx}`} className="text-[#B42318]">
+                        {w}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            </details>
+          </section>
+        )}
       </main>
     </div>
   );

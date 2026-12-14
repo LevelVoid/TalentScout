@@ -2,19 +2,43 @@
 
 @theme {
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --color-joveo-indigo: #4F5BD5;
-  --color-joveo-violet: #7C4FD6;
-  --color-joveo-periwinkle: #6E65D6;
-  --color-joveo-ink: #18182B;
-  --color-joveo-surface: #FAF9FC;
+  --color-joveo-ink: #14142B;
+  --color-joveo-accent: #685EDB;
+  --color-joveo-primary: #534AD8;
+  --color-joveo-primary-hover: #453CC2;
+  --color-joveo-border: #DFDCEB;
+  --color-joveo-canvas: #FFFFFF;
+  --color-joveo-subtle: #F8F7FC;
 }
 
-.joveo-gradient {
-  background: linear-gradient(95deg, #4F5BD5 0%, #6B52D9 52%, #7C4FD6 100%);
+body {
+  background-color: var(--color-joveo-canvas);
+  color: var(--color-joveo-ink);
+  font-family: var(--font-sans);
 }
 
-.joveo-gradient-text {
-  background: linear-gradient(95deg, #4F5BD5 0%, #7C4FD6 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+input:not([type="checkbox"]):not([type="radio"]),
+select,
+textarea {
+  font: inherit;
+  font-size: max(1rem, 1em);
+  min-height: 44px;
+}
+
+input:user-invalid,
+select:user-invalid {
+  border-color: #C4320A;
+}
+
+input:focus-visible,
+select:focus-visible,
+button:focus-visible,
+summary:focus-visible {
+  outline: 2px solid var(--color-joveo-primary);
+  outline-offset: 2px;
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--color-joveo-primary);
 }
