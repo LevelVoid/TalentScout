@@ -24,6 +24,8 @@ def test_api_clear_run_completes_immediately() -> None:
     assert data["status"] == "completed"
     assert data["brief"]["role"] == "Data Analyst"
     assert data["markdown"].startswith("# Talent Market Brief:")
+    assert isinstance(data["postings"], list)
+    assert len(data["postings"]) > 0
 
 
 def test_api_ambiguous_run_pauses_and_resumes() -> None:

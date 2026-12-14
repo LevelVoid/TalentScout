@@ -25,6 +25,7 @@ from talent_scout.models.schemas import (
     HiringOutlook,
     HiringRecommendations,
     HiringRequest,
+    JobPosting,
     MarketBrief,
     MarketInsight,
     RunNotes,
@@ -70,6 +71,7 @@ class RunResponse(BaseModel):
     interrupt: dict[str, Any] | None = None
     brief: MarketBrief | None = None
     markdown: str | None = None
+    postings: list[JobPosting] = Field(default_factory=list)
 
 
 def _format_graph_result(thread_id: str, result: dict[str, Any]) -> RunResponse:
@@ -86,12 +88,14 @@ def _format_graph_result(thread_id: str, result: dict[str, Any]) -> RunResponse:
 
     brief = result.get("market_brief")
     markdown = result.get("market_brief_markdown")
+    postings = result.get("relevant_postings") or result.get("postings") or []
     return RunResponse(
         thread_id=thread_id,
         status="completed",
         current_step=str(result.get("current_step") or "write_brief"),
         brief=brief,
         markdown=markdown,
+        postings=postings,
     )
 
 

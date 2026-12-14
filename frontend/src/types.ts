@@ -93,6 +93,24 @@ export interface InterruptPayload {
   search_plan?: SearchPlan;
 }
 
+export interface JobPosting {
+  id: string;
+  title: string;
+  company: string;
+  location: string;
+  location_area: string[];
+  description: string;
+  created: string | null;
+  salary_min: number | null;
+  salary_max: number | null;
+  salary_is_predicted: boolean;
+  contract_time: string | null;
+  contract_type: string | null;
+  category: string | null;
+  redirect_url: string | null;
+  currency: string;
+}
+
 export interface RunResponse {
   thread_id: string;
   status: "interrupted" | "completed";
@@ -100,6 +118,7 @@ export interface RunResponse {
   interrupt: InterruptPayload | null;
   brief: MarketBrief | null;
   markdown: string | null;
+  postings: JobPosting[];
 }
 
 export interface HealthResponse {
