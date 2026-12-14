@@ -1,0 +1,185 @@
+{
+  "role": "Software Engineer",
+  "location": "Austin, Texas",
+  "summary": "Austin's software engineering market shows rapid hiring momentum, with 31 of 49 sampled postings published in the last 7 days. Salary transparency is sparse at 12.2% disclosure (6 postings), indicating an annual median pay of $194,000 with a middle 50% band between $172,625 and $222,500. Backend proficiencies in Java, .NET, and C++, alongside emerging AI requirements, represent the primary explicit skill demands.",
+  "hiring_outlook": "Competitive",
+  "hiring_outlook_reason": "High recent recruitment velocity with 31 of 49 postings published within the last 7 days, led by major enterprise and tech employers.",
+  "insights": [
+    {
+      "category": "demand",
+      "finding": "Hiring momentum is exceptionally fresh, with 31 of 49 postings (63.3%) published in the last 7 days and 42 within the last 14 days out of 1,076 total market listings.",
+      "confidence": "High",
+      "posting_count": 49
+    },
+    {
+      "category": "market",
+      "finding": "Elastic dominates active hiring with 10 postings, followed by Charles Schwab (4 postings), IBM (3 postings), and Procore (3 postings).",
+      "confidence": "High",
+      "posting_count": 49
+    },
+    {
+      "category": "compensation",
+      "finding": "Disclosed base salaries yield a median of $194,000 with a P25-P75 range of $172,625 to $222,500, though only 6 of 49 postings (12.2%) disclose pay.",
+      "confidence": "Medium",
+      "posting_count": 6
+    },
+    {
+      "category": "skills",
+      "finding": "Backend languages and architectures dominate skill demand, led by Java (4 postings, 8.2%), .NET (4 postings, 8.2%), C++ (3 postings, 6.1%), and AI competencies (3 postings, 6.1%).",
+      "confidence": "High",
+      "posting_count": 49
+    }
+  ],
+  "recommendations": {
+    "suggested_job_title": "Software Engineer",
+    "salary_band": "$172,625 - $222,500",
+    "top_skills": [
+      "Java",
+      ".NET",
+      "C++",
+      "AI",
+      "TypeScript",
+      "Python",
+      "Elasticsearch"
+    ],
+    "rationale": "Target competitive mid-to-senior talent by anchoring pay against the disclosed Austin P25-P75 range ($172,625 - $222,500) and spotlighting core backend stacks alongside modern search and AI competencies."
+  },
+  "compensation": {
+    "currency": "USD",
+    "period": "annual",
+    "disclosed_count": 6,
+    "predicted_count": 43,
+    "total_postings": 49,
+    "disclosure_rate_pct": 12.2,
+    "median": 194000.0,
+    "p25": 172625.0,
+    "p75": 222500.0,
+    "min_salary": 135000.0,
+    "max_salary": 275000.0,
+    "notes": "Based on 6 of 49 postings (12.2%) with employer-disclosed pay. Excluded 43 Adzuna-predicted estimates from disclosed pay stats."
+  },
+  "top_skills": [
+    {
+      "skill": "Java",
+      "posting_count": 4,
+      "share_pct": 8.2
+    },
+    {
+      "skill": ".NET",
+      "posting_count": 4,
+      "share_pct": 8.2
+    },
+    {
+      "skill": "C++",
+      "posting_count": 3,
+      "share_pct": 6.1
+    },
+    {
+      "skill": "AI",
+      "posting_count": 3,
+      "share_pct": 6.1
+    },
+    {
+      "skill": "TypeScript",
+      "posting_count": 2,
+      "share_pct": 4.1
+    },
+    {
+      "skill": "Python",
+      "posting_count": 2,
+      "share_pct": 4.1
+    },
+    {
+      "skill": "C#",
+      "posting_count": 2,
+      "share_pct": 4.1
+    },
+    {
+      "skill": "Elasticsearch",
+      "posting_count": 2,
+      "share_pct": 4.1
+    },
+    {
+      "skill": "Lucene",
+      "posting_count": 2,
+      "share_pct": 4.1
+    },
+    {
+      "skill": "React",
+      "posting_count": 1,
+      "share_pct": 2.0
+    },
+    {
+      "skill": "Angular",
+      "posting_count": 1,
+      "share_pct": 2.0
+    },
+    {
+      "skill": "Ruby",
+      "posting_count": 1,
+      "share_pct": 2.0
+    }
+  ],
+  "top_employers": [
+    {
+      "employer": "Elastic",
+      "posting_count": 10
+    },
+    {
+      "employer": "Charles Schwab",
+      "posting_count": 4
+    },
+    {
+      "employer": "IBM",
+      "posting_count": 3
+    },
+    {
+      "employer": "Procore",
+      "posting_count": 3
+    },
+    {
+      "employer": "Jobot",
+      "posting_count": 2
+    },
+    {
+      "employer": "dbt Labs",
+      "posting_count": 2
+    },
+    {
+      "employer": "Housecall Pro",
+      "posting_count": 2
+    },
+    {
+      "employer": "Oracle Corporation",
+      "posting_count": 2
+    },
+    {
+      "employer": "Apex Systems",
+      "posting_count": 2
+    },
+    {
+      "employer": "Celestica International LP",
+      "posting_count": 2
+    }
+  ],
+  "run_notes": {
+    "questions_asked": [
+      "Which engineering discipline or domain are you hiring for?",
+      "Do you have a preferred metro area within Texas, or is this open to anywhere / remote in Texas?"
+    ],
+    "answers_given": {
+      "engineering_discipline": "Software Engineer",
+      "metro_location": "Austin, Texas"
+    },
+    "total_market_count": 1076,
+    "postings_fetched": 50,
+    "postings_deduped": 49,
+    "postings_analyzed": 49,
+    "broaden_retries": 0,
+    "api_calls_made": 1,
+    "assumptions": [
+      "Skill counts are extracted from Adzuna titles and description snippets (not full job descriptions)."
+    ],
+    "warnings": []
+  }
+}

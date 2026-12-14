@@ -1,0 +1,180 @@
+{
+  "role": "Data Analyst",
+  "location": "Bangalore, India",
+  "summary": "Bangalore presents an active and competitive talent landscape for Data Analysts, with 48 relevant postings and 37 published within the past 14 days. Hiring is driven by prominent GCCs and technology firms including Eurofins, Target, and BlackRock, with primary demand focused on Business Intelligence and SQL. Compensation transparency is limited with only 4 postings (8.3%) disclosing pay, pointing to an indicative median of ₹1,775,000 INR.",
+  "hiring_outlook": "Competitive",
+  "hiring_outlook_reason": "High posting velocity in Bangalore with 37 of 48 roles opened in the last 14 days across top global capability centers.",
+  "insights": [
+    {
+      "category": "demand",
+      "finding": "Hiring velocity is strong with 48 relevant postings identified out of 203 total market postings, including 19 postings added in the last 7 days and 18 in the last 14 days.",
+      "confidence": "High",
+      "posting_count": 48
+    },
+    {
+      "category": "market",
+      "finding": "Market demand is distributed across multinational GCCs and tech organizations, led by Eurofins GSC IT DC (3 postings), Target (2 postings), Smiths Detection (2 postings), and BlackRock (2 postings).",
+      "confidence": "High",
+      "posting_count": 48
+    },
+    {
+      "category": "skills",
+      "finding": "Business Intelligence leads skill requirements appearing in 6 postings (12.5%), followed by SQL in 4 postings (8.3%), with Power BI, Python, and AI each featured in 2 postings (4.2%).",
+      "confidence": "Low",
+      "posting_count": 6
+    },
+    {
+      "category": "compensation",
+      "finding": "Compensation disclosure is minimal at 8.3% (4 postings), showing an indicative median of ₹1,775,000 INR with a 25th percentile of ₹1,562,500 INR and 75th percentile of ₹3,262,500 INR.",
+      "confidence": "Low",
+      "posting_count": 4
+    }
+  ],
+  "recommendations": {
+    "suggested_job_title": "Data Analyst",
+    "salary_band": "₹1,562,500 - ₹3,262,500 INR (Caveat: Low disclosure, based on 4 postings)",
+    "top_skills": [
+      "Business Intelligence",
+      "SQL",
+      "Power BI",
+      "Python",
+      "Artificial Intelligence",
+      "DAX",
+      "Power Query"
+    ],
+    "rationale": "Lead sourcing with foundational BI and SQL capabilities, which represent the primary skill requirements in Bangalore. Given the low pay disclosure rate (8.3%), treat the ₹1.56M–₹3.26M INR band as indicative and validate against specific candidate seniority during screening."
+  },
+  "compensation": {
+    "currency": "INR",
+    "period": "annual",
+    "disclosed_count": 4,
+    "predicted_count": 0,
+    "total_postings": 48,
+    "disclosure_rate_pct": 8.3,
+    "median": 1775000.0,
+    "p25": 1562500.0,
+    "p75": 3262500.0,
+    "min_salary": 1450000.0,
+    "max_salary": 7200000.0,
+    "notes": "Based on 4 of 48 postings (8.3%) with employer-disclosed pay."
+  },
+  "top_skills": [
+    {
+      "skill": "Business Intelligence",
+      "posting_count": 6,
+      "share_pct": 12.5
+    },
+    {
+      "skill": "SQL",
+      "posting_count": 4,
+      "share_pct": 8.3
+    },
+    {
+      "skill": "Power BI",
+      "posting_count": 2,
+      "share_pct": 4.2
+    },
+    {
+      "skill": "Artificial Intelligence",
+      "posting_count": 2,
+      "share_pct": 4.2
+    },
+    {
+      "skill": "Python",
+      "posting_count": 2,
+      "share_pct": 4.2
+    },
+    {
+      "skill": "DAX",
+      "posting_count": 1,
+      "share_pct": 2.1
+    },
+    {
+      "skill": "Power Query",
+      "posting_count": 1,
+      "share_pct": 2.1
+    },
+    {
+      "skill": "SAS",
+      "posting_count": 1,
+      "share_pct": 2.1
+    },
+    {
+      "skill": "PySpark",
+      "posting_count": 1,
+      "share_pct": 2.1
+    },
+    {
+      "skill": "PL/SQL",
+      "posting_count": 1,
+      "share_pct": 2.1
+    },
+    {
+      "skill": "Azure",
+      "posting_count": 1,
+      "share_pct": 2.1
+    },
+    {
+      "skill": "Databricks",
+      "posting_count": 1,
+      "share_pct": 2.1
+    }
+  ],
+  "top_employers": [
+    {
+      "employer": "Eurofins GSC IT DC",
+      "posting_count": 3
+    },
+    {
+      "employer": "Target",
+      "posting_count": 2
+    },
+    {
+      "employer": "Smiths Detection",
+      "posting_count": 2
+    },
+    {
+      "employer": "India’s first online school",
+      "posting_count": 2
+    },
+    {
+      "employer": "BlackRock",
+      "posting_count": 2
+    },
+    {
+      "employer": "IBM",
+      "posting_count": 1
+    },
+    {
+      "employer": "ascendion",
+      "posting_count": 1
+    },
+    {
+      "employer": "Cisco",
+      "posting_count": 1
+    },
+    {
+      "employer": "Kyndryl",
+      "posting_count": 1
+    },
+    {
+      "employer": "Zimmer Biomet",
+      "posting_count": 1
+    }
+  ],
+  "run_notes": {
+    "questions_asked": [],
+    "answers_given": {},
+    "total_market_count": 203,
+    "postings_fetched": 50,
+    "postings_deduped": 49,
+    "postings_analyzed": 48,
+    "broaden_retries": 0,
+    "api_calls_made": 1,
+    "assumptions": [
+      "Skill counts are extracted from Adzuna titles and description snippets (not full job descriptions).",
+      "Normalized monthly pay rates to annual using 12 months/year."
+    ],
+    "warnings": []
+  }
+}

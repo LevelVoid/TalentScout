@@ -1,0 +1,40 @@
+{
+  "input_request": {
+    "role": "Engineer",
+    "location": "Texas",
+    "seniority": null,
+    "work_mode": "any",
+    "currency": "USD",
+    "user_id": "default",
+    "approve_search_plan": false
+  },
+  "clarification_skipped": false,
+  "pause_reasoning": "'Engineer' is too broad without specifying the discipline (e.g., software, mechanical, civil), and 'Texas' covers multiple major distinct talent markets.",
+  "questions_asked": [
+    {
+      "id": "engineering_discipline",
+      "question": "Which engineering discipline or domain are you hiring for?",
+      "suggestions": [
+        "Software Engineer",
+        "Mechanical Engineer",
+        "Civil Engineer",
+        "Electrical Engineer",
+        "DevOps / Cloud Engineer"
+      ]
+    },
+    {
+      "id": "metro_location",
+      "question": "Do you have a preferred metro area within Texas, or is this open to anywhere / remote in Texas?",
+      "suggestions": [
+        "Austin, TX",
+        "Dallas-Fort Worth, TX",
+        "Houston, TX",
+        "Remote (Texas)"
+      ]
+    }
+  ],
+  "answers_given": {
+    "engineering_discipline": "Software Engineer",
+    "metro_location": "Austin, Texas"
+  }
+}

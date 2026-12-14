@@ -18,9 +18,9 @@ class Settings(BaseSettings):
     # Vertex AI (LLM)
     google_cloud_project: str = ""
     google_cloud_location: str = "global"
-    vertex_model: str = "gemini-3.6-flash"
+    vertex_model: str = "gemini-3.8-flash"
     vertex_batch_model: str = "gemini-3.5-flash-lite"
-    vertex_fallback_model: str = "gemini-3.8-flash"
+    vertex_fallback_model: str = "gemini-3.5-flash-lite"
 
     # Adzuna Jobs API
     adzuna_app_id: str = ""
