@@ -42,21 +42,6 @@ function outlookStyle(outlook: HiringOutlook): string {
   return "bg-[#FEECEB] text-[#B42318] border-[#F9C6C2]";
 }
 
-function JoveoMark() {
-  return (
-    <svg width="26" height="26" viewBox="0 0 28 28" fill="none" aria-hidden="true">
-      <path d="M11 3V11H3" stroke="#534AD8" strokeWidth="2.2" strokeLinecap="round" />
-      <path d="M17 3V11H25" stroke="#7C4FD6" strokeWidth="2.2" strokeLinecap="round" />
-      <path d="M11 25V17H3" stroke="#2CA58D" strokeWidth="2.2" strokeLinecap="round" />
-      <path d="M17 25V17H25" stroke="#E06D53" strokeWidth="2.2" strokeLinecap="round" />
-      <circle cx="6.5" cy="6.5" r="1.6" fill="#534AD8" />
-      <circle cx="21.5" cy="6.5" r="1.6" fill="#7C4FD6" />
-      <circle cx="6.5" cy="21.5" r="1.6" fill="#2CA58D" />
-      <circle cx="21.5" cy="21.5" r="1.6" fill="#E06D53" />
-    </svg>
-  );
-}
-
 function buildClientFallbackRun(
   role: string,
   location: string,
@@ -173,6 +158,8 @@ export default function App() {
   const [planQueryOverride, setPlanQueryOverride] = useState("");
   const [planLocationOverride, setPlanLocationOverride] = useState("");
   const [planDaysOverride, setPlanDaysOverride] = useState("30");
+  const [planCountryOverride, setPlanCountryOverride] = useState("us");
+  const [planVariantsOverride, setPlanVariantsOverride] = useState("");
 
   const [copiedMd, setCopiedMd] = useState(false);
 
@@ -219,6 +206,8 @@ export default function App() {
       setPlanQueryOverride(data.interrupt.search_plan.primary_query);
       setPlanLocationOverride(data.interrupt.search_plan.location_query);
       setPlanDaysOverride(String(data.interrupt.search_plan.max_days_old));
+      setPlanCountryOverride(data.interrupt.search_plan.country_code);
+      setPlanVariantsOverride(data.interrupt.search_plan.title_variants.join(", "));
     }
   };
 
@@ -253,6 +242,11 @@ export default function App() {
             primary_query: planQueryOverride.trim(),
             location_query: planLocationOverride.trim(),
             max_days_old: Number(planDaysOverride) || 30,
+            country_code: planCountryOverride.trim().toLowerCase() || "us",
+            title_variants: planVariantsOverride
+              .split(",")
+              .map((v) => v.trim())
+              .filter(Boolean),
           }
         : answers;
 
@@ -293,15 +287,9 @@ export default function App() {
       {/* Top Bar */}
       <header className="border-b border-[#E8E6F0] bg-white">
         <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <JoveoMark />
-            <div className="flex items-baseline gap-2.5">
-              <span className="text-xl font-bold tracking-tight text-[#14142B]">joveo</span>
-              <span className="text-xs font-medium text-[#6B6A82] border-l border-[#DFDCEB] pl-2.5">
-                Talent Market Scout
-              </span>
-            </div>
-          </div>
+          <span className="text-base font-bold tracking-tight text-[#14142B]">
+            Talent Market Scout
+          </span>
 
           <div className="flex items-center gap-3 text-xs text-[#55546E]">
             {health ? (
@@ -642,46 +630,80 @@ export default function App() {
                     ))}
 
                   {run.interrupt.type === "search_plan_approval" && (
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                      <div className="sm:col-span-1 flex flex-col gap-1">
-                        <label htmlFor="plan-query" className="text-xs font-semibold text-[#3A3952]">
-                          Primary query
-                        </label>
-                        <input
-                          id="plan-query"
-                          name="primary_query"
-                          type="text"
-                          value={planQueryOverride}
-                          onChange={(e) => setPlanQueryOverride(e.target.value)}
-                          className="rounded-lg border border-[#C9C6DA] bg-white px-3 py-2"
-                        />
+                    <div className="space-y-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="flex flex-col gap-1">
+                          <label htmlFor="plan-query" className="text-xs font-semibold text-[#3A3952]">
+                            Primary query
+                          </label>
+                          <input
+                            id="plan-query"
+                            name="primary_query"
+                            type="text"
+                            value={planQueryOverride}
+                            onChange={(e) => setPlanQueryOverride(e.target.value)}
+                            className="rounded-lg border border-[#C9C6DA] bg-white px-3 py-2"
+                          />
+                        </div>
+                        <div className="flex flex-col gap-1">
+                          <label htmlFor="plan-loc" className="text-xs font-semibold text-[#3A3952]">
+                            Location filter
+                          </label>
+                          <input
+                            id="plan-loc"
+                            name="location_query"
+                            type="text"
+                            value={planLocationOverride}
+                            onChange={(e) => setPlanLocationOverride(e.target.value)}
+                            className="rounded-lg border border-[#C9C6DA] bg-white px-3 py-2"
+                          />
+                        </div>
                       </div>
-                      <div className="sm:col-span-1 flex flex-col gap-1">
-                        <label htmlFor="plan-loc" className="text-xs font-semibold text-[#3A3952]">
-                          Location filter
-                        </label>
-                        <input
-                          id="plan-loc"
-                          name="location_query"
-                          type="text"
-                          value={planLocationOverride}
-                          onChange={(e) => setPlanLocationOverride(e.target.value)}
-                          className="rounded-lg border border-[#C9C6DA] bg-white px-3 py-2"
-                        />
-                      </div>
-                      <div className="sm:col-span-1 flex flex-col gap-1">
-                        <label htmlFor="plan-days" className="text-xs font-semibold text-[#3A3952]">
-                          Max days old
-                        </label>
-                        <input
-                          id="plan-days"
-                          name="max_days_old"
-                          type="text"
-                          inputMode="numeric"
-                          value={planDaysOverride}
-                          onChange={(e) => setPlanDaysOverride(e.target.value)}
-                          className="rounded-lg border border-[#C9C6DA] bg-white px-3 py-2"
-                        />
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div className="sm:col-span-2 flex flex-col gap-1">
+                          <label htmlFor="plan-variants" className="text-xs font-semibold text-[#3A3952]">
+                            Title variants (comma-separated, packed via what_or)
+                          </label>
+                          <input
+                            id="plan-variants"
+                            name="title_variants"
+                            type="text"
+                            value={planVariantsOverride}
+                            onChange={(e) => setPlanVariantsOverride(e.target.value)}
+                            placeholder="e.g., Business Analyst, BI Analyst"
+                            className="rounded-lg border border-[#C9C6DA] bg-white px-3 py-2"
+                          />
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          <div className="flex flex-col gap-1">
+                            <label htmlFor="plan-country" className="text-xs font-semibold text-[#3A3952]">
+                              Country
+                            </label>
+                            <input
+                              id="plan-country"
+                              name="country_code"
+                              type="text"
+                              maxLength={2}
+                              value={planCountryOverride}
+                              onChange={(e) => setPlanCountryOverride(e.target.value)}
+                              className="rounded-lg border border-[#C9C6DA] bg-white px-3 py-2 uppercase"
+                            />
+                          </div>
+                          <div className="flex flex-col gap-1">
+                            <label htmlFor="plan-days" className="text-xs font-semibold text-[#3A3952]">
+                              Max days
+                            </label>
+                            <input
+                              id="plan-days"
+                              name="max_days_old"
+                              type="text"
+                              inputMode="numeric"
+                              value={planDaysOverride}
+                              onChange={(e) => setPlanDaysOverride(e.target.value)}
+                              className="rounded-lg border border-[#C9C6DA] bg-white px-3 py-2"
+                            />
+                          </div>
+                        </div>
                       </div>
                     </div>
                   )}
