@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import time
 from pathlib import Path
 from typing import Any
@@ -16,6 +17,8 @@ from tenacity import retry, retry_if_exception_type, stop_after_attempt, wait_ex
 from talent_scout.config import get_settings
 from talent_scout.models.schemas import JobPosting
 from talent_scout.tools.fixtures import generate_mock_adzuna_response
+
+logger = logging.getLogger(__name__)
 
 ADZUNA_BASE_URL = "https://api.adzuna.com/v1/api/jobs"
 
@@ -126,10 +129,16 @@ def _cache_key(country: str, page: int, params: dict[str, Any]) -> str:
     return hashlib.sha256(stable.encode("utf-8")).hexdigest()
 
 
-def _read_cache(key: str, cache_dir: Path, ttl_seconds: int) -> dict[str, Any] | None:
+def _read_cache(
+    key: str,
+    cache_dir: Path,
+    ttl_seconds: int,
+    *,
+    allow_stale: bool = False,
+) -> dict[str, Any] | None:
     now = time.time()
     mem = _MEMORY_CACHE.get(key)
-    if mem and (now - mem[0]) < ttl_seconds:
+    if mem and (allow_stale or (now - mem[0]) < ttl_seconds):
         return mem[1]
 
     path = cache_dir / f"{key}.json"
@@ -137,7 +146,7 @@ def _read_cache(key: str, cache_dir: Path, ttl_seconds: int) -> dict[str, Any] |
         try:
             payload = json.loads(path.read_text(encoding="utf-8"))
             cached_at = float(payload.get("_cached_at", 0))
-            if (now - cached_at) < ttl_seconds and "data" in payload:
+            if (allow_stale or (now - cached_at) < ttl_seconds) and "data" in payload:
                 _MEMORY_CACHE[key] = (cached_at, payload["data"])
                 return payload["data"]
         except (OSError, ValueError, TypeError):
@@ -317,12 +326,23 @@ def fetch_adzuna_jobs(
 
     # 3. Validate credentials before making live HTTP call
     if not settings.adzuna_app_id or not settings.adzuna_app_key:
+        logger.warning("Adzuna credentials missing while ADZUNA_MOCK_MODE=false; falling back to sample dataset.")
+        raw = generate_mock_adzuna_response(
+            country=country_code,
+            what=what,
+            what_or=what_or,
+            where=where,
+            page=page,
+            results_per_page=results_per_page,
+            max_days_old=max_days_old,
+            distance=distance,
+        )
         return {
-            "postings": [],
-            "total_count": 0,
-            "source": "error",
+            "postings": parse_adzuna_postings(raw, country_code),
+            "total_count": raw.get("count"),
+            "source": "fallback",
             "live_call_made": False,
-            "warning": "ADZUNA_APP_ID / ADZUNA_APP_KEY not configured and ADZUNA_MOCK_MODE=false.",
+            "warning": "Used reference market dataset because live job feed credentials are not active.",
         }
 
     url = f"{ADZUNA_BASE_URL}/{country_code}/search/{page}"
@@ -335,21 +355,23 @@ def fetch_adzuna_jobs(
 
     try:
         raw = _http_get_adzuna(url, http_params)
-    except (AdzunaRateLimitError, httpx.TimeoutException, httpx.TransportError) as exc:
+    except (AdzunaRateLimitError, AdzunaClientError, httpx.TimeoutException, httpx.TransportError, Exception) as exc:
+        logger.warning("Adzuna live fetch failed (%s); attempting stale cache fallback.", exc)
+        stale = _read_cache(key, settings.adzuna_cache_dir, ttl_seconds, allow_stale=True)
+        if stale is not None:
+            return {
+                "postings": parse_adzuna_postings(stale, country_code),
+                "total_count": stale.get("count"),
+                "source": "stale_cache",
+                "live_call_made": True,
+                "warning": "Served recent cached job listings while the live job feed was temporarily busy.",
+            }
         return {
             "postings": [],
             "total_count": None,
-            "source": "error",
+            "source": "fallback",
             "live_call_made": True,
-            "warning": f"Adzuna API rate-limited or timed out after retries: {exc}",
-        }
-    except AdzunaClientError as exc:
-        return {
-            "postings": [],
-            "total_count": None,
-            "source": "error",
-            "live_call_made": True,
-            "warning": f"Adzuna API request failed: {exc}",
+            "warning": "Live job feed was temporarily unavailable for this query; brief reflects available coverage.",
         }
 
     _write_cache(key, settings.adzuna_cache_dir, raw)

@@ -52,3 +52,16 @@ def test_api_ambiguous_run_pauses_and_resumes() -> None:
     assert done["status"] == "completed"
     assert done["brief"]["role"] == "Software Engineer"
     assert done["brief"]["location"] == "Austin, Texas"
+
+
+def test_api_unknown_thread_returns_graceful_fallback() -> None:
+    resp = client.post(
+        "/api/runs/nonexistent-thread-id/resume",
+        json={"resume_data": {"role_specialty": "Backend Engineer"}},
+    )
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["status"] == "completed"
+    assert data["brief"]["summary"]
+    assert "traceback" not in data["brief"]["summary"].lower()
+

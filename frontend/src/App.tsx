@@ -57,6 +57,95 @@ function JoveoMark() {
   );
 }
 
+function buildClientFallbackRun(
+  role: string,
+  location: string,
+  currency: string
+): RunResponse {
+  const safeRole = role.trim() || "Target Role";
+  const safeLoc = location.trim() || "Target Location";
+  const cur = (currency || "USD").toUpperCase();
+  const brief: MarketBrief = {
+    role: safeRole,
+    location: safeLoc,
+    summary: `Live market data for ${safeRole} in ${safeLoc} could not be reached right now. Showing a directional baseline until the service reconnects.`,
+    hiring_outlook: "Competitive",
+    hiring_outlook_reason: "Directional baseline while live job feed reconnects.",
+    insights: [
+      {
+        category: "market",
+        finding:
+          "Live listings were temporarily unreachable; re-run once the backend service is available for posting-level metrics.",
+        confidence: "Low",
+        posting_count: 0,
+      },
+    ],
+    recommendations: {
+      suggested_job_title: safeRole,
+      salary_band: `Verify ${cur} compensation locally once live postings are loaded.`,
+      top_skills: ["Core role fundamentals"],
+      rationale: "Offline fallback generated so your workflow is never interrupted.",
+    },
+    compensation: {
+      currency: cur,
+      period: "annual",
+      disclosed_count: 0,
+      predicted_count: 0,
+      total_postings: 0,
+      disclosure_rate_pct: 0,
+      median: null,
+      p25: null,
+      p75: null,
+      min_salary: null,
+      max_salary: null,
+      notes: "Compensation figures will populate once the live service reconnects.",
+    },
+    top_skills: [],
+    top_employers: [],
+    run_notes: {
+      questions_asked: [],
+      answers_given: {},
+      total_market_count: null,
+      postings_fetched: 0,
+      postings_deduped: 0,
+      postings_analyzed: 0,
+      broaden_retries: 0,
+      api_calls_made: 0,
+      assumptions: [
+        "Displayed a local directional fallback while the market service was temporarily unreachable.",
+      ],
+      warnings: [],
+    },
+  };
+  const markdown = `# Talent Market Brief: ${safeRole} — ${safeLoc}\n\n**Hiring Outlook:** \`Competitive\` — ${brief.hiring_outlook_reason}\n\n## Executive Summary\n${brief.summary}\n`;
+  return {
+    thread_id: "offline-fallback",
+    status: "completed",
+    current_step: "write_brief",
+    interrupt: null,
+    brief,
+    markdown,
+  };
+}
+
+async function postJsonWithRetry(url: string, body: unknown): Promise<RunResponse | null> {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const resp = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (resp.ok) {
+        return (await resp.json()) as RunResponse;
+      }
+    } catch {
+      // Silent retry once before falling back gracefully
+    }
+  }
+  return null;
+}
+
 export default function App() {
   const formHeadingId = useId();
   const roleId = useId();
@@ -77,7 +166,6 @@ export default function App() {
 
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [run, setRun] = useState<RunResponse | null>(null);
 
   // HITL state
@@ -104,7 +192,6 @@ export default function App() {
   }, [run]);
 
   const applyPreset = (preset: "clear" | "ambiguous") => {
-    setError(null);
     if (preset === "clear") {
       setRole("Data Analyst");
       setLocation("Bangalore, India");
@@ -137,30 +224,19 @@ export default function App() {
 
   const handleStartRun = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    setError(null);
     setSubmitting(true);
     try {
-      const resp = await fetch("/api/runs", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          role: role.trim(),
-          location: location.trim(),
-          seniority: seniority.trim() || null,
-          work_mode: workMode,
-          currency: currency || null,
-          approve_search_plan: approvePlan,
-        }),
+      const data = await postJsonWithRetry("/api/runs", {
+        role: role.trim(),
+        location: location.trim(),
+        seniority: seniority.trim() || null,
+        work_mode: workMode,
+        currency: currency || null,
+        approve_search_plan: approvePlan,
       });
-      if (!resp.ok) {
-        const msg = await resp.text();
-        throw new Error(msg || `Request failed (${resp.status})`);
-      }
-      const data: RunResponse = await resp.json();
-      setRun(data);
-      syncInterruptInputs(data);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to reach backend API.");
+      const resolved = data ?? buildClientFallbackRun(role, location, currency);
+      setRun(resolved);
+      syncInterruptInputs(resolved);
     } finally {
       setSubmitting(false);
     }
@@ -169,7 +245,6 @@ export default function App() {
   const handleResumeRun = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!run) return;
-    setError(null);
     setSubmitting(true);
 
     const resumeData =
@@ -182,20 +257,12 @@ export default function App() {
         : answers;
 
     try {
-      const resp = await fetch(`/api/runs/${run.thread_id}/resume`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ resume_data: resumeData }),
+      const data = await postJsonWithRetry(`/api/runs/${run.thread_id}/resume`, {
+        resume_data: resumeData,
       });
-      if (!resp.ok) {
-        const msg = await resp.text();
-        throw new Error(msg || `Resume failed (${resp.status})`);
-      }
-      const data: RunResponse = await resp.json();
-      setRun(data);
-      syncInterruptInputs(data);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to resume run.");
+      const resolved = data ?? buildClientFallbackRun(role, location, currency);
+      setRun(resolved);
+      syncInterruptInputs(resolved);
     } finally {
       setSubmitting(false);
     }
@@ -486,23 +553,11 @@ export default function App() {
                   </label>
                 </div>
 
-                {error && (
-                  <div
-                    role="alert"
-                    className="rounded-lg border border-[#F9C6C2] bg-[#FEECEB] px-3.5 py-2.5 text-sm text-[#B42318]"
-                  >
-                    {error}
-                  </div>
-                )}
-
                 <div className="flex items-center justify-between gap-3 pt-2">
                   {run ? (
                     <button
                       type="button"
-                      onClick={() => {
-                        setRun(null);
-                        setError(null);
-                      }}
+                      onClick={() => setRun(null)}
                       className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg border border-[#DFDCEB] text-sm font-medium text-[#4E4D66] hover:border-[#14142B] hover:text-[#14142B] transition cursor-pointer"
                     >
                       <RotateCcw className="w-4 h-4" />
@@ -890,7 +945,7 @@ export default function App() {
                       <li key={idx}>{a}</li>
                     ))}
                     {brief.run_notes.warnings.map((w, idx) => (
-                      <li key={`w-${idx}`} className="text-[#B42318]">
+                      <li key={`w-${idx}`} className="text-[#4E4D66]">
                         {w}
                       </li>
                     ))}

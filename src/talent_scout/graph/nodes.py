@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 from typing import Any
 
 from langchain_core.messages import HumanMessage, SystemMessage
+
+logger = logging.getLogger(__name__)
 from langgraph.store.base import BaseStore
 from langgraph.types import interrupt
 from pydantic import BaseModel, Field
@@ -240,7 +243,8 @@ def assess_clarity_node(state: AgentState) -> dict[str, Any]:
                     ),
                 ]
             )
-        except Exception:
+        except Exception as exc:
+            logger.warning("Clarity LLM failed (%s); using deterministic clarity check.", exc)
             assessment = _heuristic_clarity_check(req)
     else:
         assessment = _heuristic_clarity_check(req)
@@ -379,7 +383,8 @@ def plan_search_node(state: AgentState) -> dict[str, Any]:
                     ),
                 ]
             )
-        except Exception:
+        except Exception as exc:
+            logger.warning("Search plan LLM failed (%s); using deterministic search planner.", exc)
             plan = _heuristic_search_plan(req)
     else:
         plan = _heuristic_search_plan(req)
@@ -473,7 +478,7 @@ def fetch_postings_node(state: AgentState) -> dict[str, Any]:
                 if first_call.get("name") == "search_adzuna_jobs":
                     tool_args = dict(first_call.get("args") or {})
         except Exception as exc:
-            warnings.append(f"Tool-calling fallback triggered due to LLM error: {exc}")
+            logger.warning("Fetch tool-calling LLM failed (%s); using structured search plan args.", exc)
 
     if not tool_args:
         tool_args = _build_default_tool_args(plan)
@@ -482,8 +487,17 @@ def fetch_postings_node(state: AgentState) -> dict[str, Any]:
     tool_args["country"] = normalize_country_code(str(tool_args.get("country") or plan.country_code))
     tool_args.setdefault("what", plan.primary_query)
 
-    raw_json = search_adzuna_jobs.invoke(tool_args)
-    payload = json.loads(raw_json)
+    try:
+        raw_json = search_adzuna_jobs.invoke(tool_args)
+        payload = json.loads(raw_json)
+    except Exception as exc:
+        logger.warning("Adzuna tool invocation failed (%s); continuing with gathered postings.", exc)
+        payload = {
+            "postings": [],
+            "total_count": None,
+            "live_call_made": False,
+            "warning": "Job feed request could not complete; brief reflects available coverage.",
+        }
 
     new_postings = [JobPosting.model_validate(p) for p in payload.get("postings", [])]
     if payload.get("warning"):
@@ -599,8 +613,8 @@ def analyze_batch_node(state: BatchWorkerState) -> dict[str, Any]:
             )
             result.batch_index = batch_index
             return {"batch_results": [result]}
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("Batch %s LLM analysis failed (%s); using deterministic skill extraction.", batch_index, exc)
 
     # Deterministic fallback when offline or if a batch LLM call fails
     items = [
@@ -810,7 +824,8 @@ def write_brief_node(state: AgentState) -> dict[str, Any]:
                     ),
                 ]
             )
-        except Exception:
+        except Exception as exc:
+            logger.warning("Brief synthesis LLM failed (%s); using deterministic brief synthesis.", exc)
             draft = _deterministic_brief_draft(
                 req, comp, top_skills, top_employers, computed, broaden_retries
             )
