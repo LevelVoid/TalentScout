@@ -121,7 +121,7 @@ def _infer_country_from_location(location: str) -> str:
 # ---------------------------------------------------------------------------
 # Node 1: Intake + LangGraph Store long-term preference lookup
 # ---------------------------------------------------------------------------
-def intake_node(state: AgentState, *, store: BaseStore | None = None) -> dict[str, Any]:
+def intake_node(state: AgentState, store: BaseStore) -> dict[str, Any]:
     """Normalize intake state and load/save preferred currency in LangGraph Store."""
     settings = get_settings()
     req = state["request"]

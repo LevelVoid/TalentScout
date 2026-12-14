@@ -94,10 +94,14 @@ def generate_mock_adzuna_response(
         results = []
         for i in range(start_idx, end_idx):
             disclosed = i % 3 != 0
+            tier = ["I", "II", "Senior", "Staff"][i % 4]
+            team = ["Core", "Platform", "Payments", "Growth", "Infra", "AI", "Data", "Cloud"][
+                (i // 4) % 8
+            ]
             results.append(
                 _make_adzuna_job(
                     job_id=f"hv-{i + 1}",
-                    title=f"Software Engineer {['I', 'II', 'Senior', 'Staff'][i % 4]}",
+                    title=f"Software Engineer {tier} — {team} #{(i // 32) + 1}",
                     company=companies[i % len(companies)],
                     location_name=where or "New York, NY",
                     area=["US", "New York", "New York"],
@@ -138,7 +142,7 @@ def generate_mock_adzuna_response(
         results = [
             _make_adzuna_job(
                 job_id=f"niche-{i + 1}",
-                title=f"Senior {what or 'Specialist'}",
+                title=f"Senior {what or 'Specialist'} ({['Core', 'Batch', 'Treasury', 'Payments', 'Ops'][i % 5]} #{i + 1})",
                 company=["LegacyBank Corp", "Mainframe Systems", "CoreTrust Fin"][i % 3],
                 location_name=where or "Remote, US",
                 area=["US", where or "National"],
@@ -180,18 +184,20 @@ def generate_mock_adzuna_response(
         ]
         results = []
         for i in range(36):
-            # Include 2 intentional duplicates to verify deduplication
+            # Include 1 intentional duplicate to verify deduplication
             job_id = "in-da-1" if i == 35 else f"in-da-{i + 1}"
             disclosed = i % 3 != 2
             predicted = "1" if i % 5 == 0 else "0"
             sal_min = 900000 + (i % 8) * 150000 if disclosed else None
             sal_max = (sal_min + 350000) if sal_min else None
+            base_title = ["Data Analyst", "Senior Data Analyst", "Business Data Analyst", "Product Data Analyst"][
+                i % 4
+            ]
+            team = ["Growth", "Payments", "Supply Chain", "Risk", "Marketing", "Core"][(i // 4) % 6]
             results.append(
                 _make_adzuna_job(
                     job_id=job_id,
-                    title=["Data Analyst", "Senior Data Analyst", "Business Data Analyst", "Product Data Analyst"][
-                        i % 4
-                    ],
+                    title=base_title if i == 0 else f"{base_title} ({team})",
                     company=companies[i % len(companies)],
                     location_name="Bengaluru, Karnataka",
                     area=["India", "Karnataka", "Bengaluru"],
@@ -245,15 +251,17 @@ def generate_mock_adzuna_response(
             sal_max = sal_min + 30000.0
             predicted = "0"
 
+        base_title = [
+            "Software Engineer",
+            "Senior Software Engineer",
+            "Backend Software Engineer",
+            "Full Stack Engineer",
+        ][i % 4]
+        team = ["Platform", "Cloud", "Data", "Payments", "Security", "Core"][(i // 4) % 6]
         results.append(
             _make_adzuna_job(
                 job_id=job_id,
-                title=[
-                    "Software Engineer",
-                    "Senior Software Engineer",
-                    "Backend Software Engineer",
-                    "Full Stack Engineer",
-                ][i % 4],
+                title=base_title if i == 0 else f"{base_title} ({team})",
                 company=companies[i % len(companies)],
                 location_name=where or "Austin, Texas",
                 area=["US", "Texas", where or "Austin"],
