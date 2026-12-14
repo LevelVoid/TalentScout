@@ -27,20 +27,20 @@ from talent_scout.graph.nodes import (
 from talent_scout.models.state import AgentState
 
 
-def route_after_clarity(state: AgentState) -> Literal["clarify_with_user", "plan_search"]:
+def route_after_clarity(state: AgentState) -> Literal["ambiguous", "clear"]:
     """Decision 1: Pause to ask clarifying questions if ambiguous, else skip straight to planning."""
-    return "plan_search" if state.get("is_clear", True) else "clarify_with_user"
+    return "clear" if state.get("is_clear", True) else "ambiguous"
 
 
-def route_after_plan(state: AgentState) -> Literal["approve_search_plan", "fetch_postings"]:
+def route_after_plan(state: AgentState) -> Literal["review_plan", "skip_review"]:
     """Optional 2nd HITL pause: let the user approve/edit the search plan before fetching."""
     req = state["request"]
-    return "approve_search_plan" if req.approve_search_plan else "fetch_postings"
+    return "review_plan" if req.approve_search_plan else "skip_review"
 
 
 def route_after_fetch(
     state: AgentState,
-) -> Literal["broaden_search", "merge_and_compute"] | list[Send]:
+) -> Literal["too_few_retry", "no_postings"] | list[Send]:
     """Decision 2: Broaden & retry (max 2 retries) if too few postings, else fan out batches via Send."""
     settings = get_settings()
     postings = state.get("postings", [])
@@ -53,10 +53,10 @@ def route_after_fetch(
         and retries < settings.max_broaden_retries
         and budget_allows_retry
     ):
-        return "broaden_search"
+        return "too_few_retry"
 
     if not postings:
-        return "merge_and_compute"
+        return "no_postings"
 
     # Parallel batch fan-out using LangGraph's Send API (handles >200 postings safely)
     req = state["request"]
@@ -107,8 +107,8 @@ def build_talent_scout_graph(
         "assess_clarity",
         route_after_clarity,
         {
-            "clarify_with_user": "clarify_with_user",
-            "plan_search": "plan_search",
+            "ambiguous": "clarify_with_user",
+            "clear": "plan_search",
         },
     )
     builder.add_edge("clarify_with_user", "plan_search")
@@ -117,8 +117,8 @@ def build_talent_scout_graph(
         "plan_search",
         route_after_plan,
         {
-            "approve_search_plan": "approve_search_plan",
-            "fetch_postings": "fetch_postings",
+            "review_plan": "approve_search_plan",
+            "skip_review": "fetch_postings",
         },
     )
     builder.add_edge("approve_search_plan", "fetch_postings")
@@ -126,7 +126,11 @@ def build_talent_scout_graph(
     builder.add_conditional_edges(
         "fetch_postings",
         route_after_fetch,
-        ["broaden_search", "analyze_batch", "merge_and_compute"],
+        {
+            "too_few_retry": "broaden_search",
+            "enough_batch": "analyze_batch",
+            "no_postings": "merge_and_compute",
+        },
     )
     builder.add_edge("broaden_search", "fetch_postings")
     builder.add_edge("analyze_batch", "merge_and_compute")
