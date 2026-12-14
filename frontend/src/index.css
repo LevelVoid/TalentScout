@@ -1,0 +1,20 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --color-joveo-indigo: #4F5BD5;
+  --color-joveo-violet: #7C4FD6;
+  --color-joveo-periwinkle: #6E65D6;
+  --color-joveo-ink: #18182B;
+  --color-joveo-surface: #FAF9FC;
+}
+
+.joveo-gradient {
+  background: linear-gradient(95deg, #4F5BD5 0%, #6B52D9 52%, #7C4FD6 100%);
+}
+
+.joveo-gradient-text {
+  background: linear-gradient(95deg, #4F5BD5 0%, #7C4FD6 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
