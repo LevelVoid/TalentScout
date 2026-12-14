@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+
+# Environment & Secrets (NEVER commit keys or credentials)
+.env
+.env.local
+.env.*.local
+*.json.key
+*credentials*.json
+service-account*.json
+
+# Local caches & SQLite state
+.cache/
+*.db
+*.sqlite
+*.sqlite3
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Assessment PDF (explicitly forbidden from repo)
+*.pdf
+
+# OS / IDE
+.DS_Store
+.vscode/
+.idea/
